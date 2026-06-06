@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Блог - Головна</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #fafafa; margin: 0; padding: 20px; color: #333; }
+        .navbar { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px 30px; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05); border-radius: 8px; margin-bottom: 20px; }
+        .navbar a { text-decoration: none; background: #007bff; color: white; padding: 8px 15px; border-radius: 4px; font-weight: bold; }
+        .navbar button { background: #dc3545; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .articles-container { max-width: 800px; margin: 0 auto; }
+        .article-card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .tags { margin-top: 10px; font-size: 12px; color: #666; font-style: italic; }
+        .comment-box { background: #f8f9fa; padding: 12px; border-radius: 6px; margin-bottom: 10px; border-left: 4px solid #007bff; }
+        .comment-meta { font-size: 12px; color: #6c757d; margin-bottom: 6px; display: flex; justify-content: space-between; }
+        .comment-text { margin: 0; font-size: 14px; color: #333; }
+        .btn-delete-sm { background: transparent; color: #dc3545; border: none; cursor: pointer; font-size: 12px; padding: 0; text-decoration: underline; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h2>📝 Мої Статті</h2>
+        <div>
+            <a href="/create.html">+ Написати статтю</a>
+            <button id="btn-logout" style="margin-left: 10px;">Вихід</button>
+        </div>
+    </div>
+
+    <div class="articles-container" id="articles-wrapper">Завантаження...</div>
+
+    <script>
+        let currentUser = null;
+
+        async function checkAuth() {
+            try {
+                const res = await fetch('https://lab16-dazk.onrender.com/api/auth/me', { credentials: 'include' });
+                if (res.ok) {
+                    const data = await res.json();
+                    currentUser = data.data; 
+                }
+            } catch (e) { console.error('Помилка перевірки:', e); }
+        }
+
+        async function fetchArticles() {
+            await checkAuth(); 
+            const wrapper = document.getElementById('articles-wrapper');
+            try {
+                const res = await fetch('https://lab16-dazk.onrender.com/api/articles', { credentials: 'include' });
+                const result = await res.json();
+
+                if (!result.data || result.data.length === 0) {
+                    wrapper.innerHTML = '<h3>Поки що немає жодної статті.</h3>'; return;
+                }
+
+                wrapper.innerHTML = result.data.map(item => {
+                    const dateStr = item.publishedAt ? new Date(item.publishedAt).toLocaleString('uk-UA') : '';
+                    const authorName = item.author && item.author.name ? item.author.name : 'Невідомий автор';
+                    
+                    let deleteArticleBtn = '';
+                    const articleAuthorId = item.author && item.author._id ? item.author._id : item.author;
+                    // Жорстка перевірка на власника
+                    if (currentUser && String(currentUser._id) === String(articleAuthorId)) {
+                        deleteArticleBtn = `<button onclick="deleteArticle('${item._id}')" style="background:#dc3545; color:white; border:none; padding:6px 12px; border-radius:4px; cursor:pointer; margin-left:10px;">🗑️ Видалити статтю</button>`;
+                    }
+
+                    return `
+                    <div class="article-card">
+                        <h3 style="margin-top:0; margin-bottom: 5px;">${item.title}</h3>
+                        <p style="font-size: 13px; color: #6c757d; margin-top: 0; margin-bottom: 15px;">
+                            📅 ${dateStr} &nbsp;|&nbsp; 👤 Автор: <strong>${authorName}</strong>
+                        </p>
+                        <p style="line-height: 1.6;">${item.content}</p>
+                        <div class="tags">🏷️ Теги: ${item.tags && item.tags.length ? item.tags.join(', ') : 'Немає'}</div>
+                        
+                        <div style="margin-top: 20px;">
+                            <a href="/comment.html?articleId=${item._id}" style="display:inline-block; background:#28a745; color:white; padding:6px 12px; text-decoration:none; border-radius:4px; font-size: 14px;">💬 Коментувати</a>
+                            ${deleteArticleBtn}
+                        </div>
+                        <div id="comments-${item._id}" style="margin-top: 20px; border-top: 1px solid #eee; padding-top: 15px;"></div>
+                    </div>`;
+                }).join('');
+
+                for (const item of result.data) {
+                    const comRes = await fetch(`https://lab16-dazk.onrender.com/api/articles/${item._id}/comments`);
+                    const comData = await comRes.json();
+                    const commentsDiv = document.getElementById(`comments-${item._id}`);
+                    
+                    if (comData.data && comData.data.length > 0) {
+                        commentsDiv.innerHTML = '<h4 style="margin: 0 0 15px 0; font-size: 15px;">Коментарі:</h4>' + 
+                            comData.data.map(c => {
+                                const cDate = c.createdAt ? new Date(c.createdAt).toLocaleString('uk-UA') : '';
+                                const cAuthor = c.user && c.user.name ? c.user.name : 'Гість';
+                                
+                                let deleteCommentBtn = '';
+                                const commentOwnerId = c.user && c.user._id ? c.user._id : c.user; 
+                                // Жорстка перевірка на власника коментаря
+                                if (currentUser && String(currentUser._id) === String(commentOwnerId)) {
+                                    deleteCommentBtn = `<button class="btn-delete-sm" onclick="deleteComment('${item._id}', '${c._id}')">Видалити свій коментар</button>`;
+                                }
+
+                                return `
+                                <div class="comment-box">
+                                    <div class="comment-meta">
+                                        <span><strong>${cAuthor}</strong> • ${cDate}</span>
+                                        ${deleteCommentBtn}
+                                    </div>
+                                    <p class="comment-text">${c.text}</p>
+                                </div>`;
+                            }).join('');
+                    } else {
+                        commentsDiv.innerHTML = '<p style="font-size: 13px; color: gray;">Коментарів немає.</p>';
+                    }
+                }
+            } catch (error) { wrapper.innerHTML = '<p style="color:red;">Помилка завантаження.</p>'; }
+        }
+
+        async function deleteArticle(id) {
+            if(!confirm('Видалити цю статтю?')) return;
+            const res = await fetch(`https://lab16-dazk.onrender.com/api/articles/${id}`, { method: 'DELETE', credentials: 'include' });
+            if (res.ok) fetchArticles(); else alert('Помилка видалення');
+        }
+
+        async function deleteComment(articleId, commentId) {
+            if(!confirm('Видалити цей коментар?')) return;
+            const res = await fetch(`https://lab16-dazk.onrender.com/api/articles/${articleId}/comments/${commentId}`, { method: 'DELETE', credentials: 'include' });
+            if (res.ok) fetchArticles(); else alert('Помилка видалення');
+        }
+
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            await fetch('https://lab16-dazk.onrender.com/api/auth/logout', { method: 'POST', credentials: 'include' });
+            window.location.replace('/login.html');
+        });
+
+        fetchArticles();
+    </script>
+</body>
+</html>

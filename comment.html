@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Залишити коментар</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f6; padding: 30px; display: flex; justify-content: center; }
+        .form-container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        textarea { width: 100%; padding: 10px; margin-bottom: 10px; border: 2px solid #ccc; border-radius: 4px; box-sizing: border-box; height: 120px; outline: none; }
+        textarea.valid { border-color: #28a745; } textarea.invalid { border-color: #dc3545; }
+        .field-error { color: #dc3545; font-size: 13px; margin-bottom: 15px; display: block; min-height: 15px; }
+        button { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        #server-errors { color: red; margin-bottom: 15px; display: none; padding-left: 20px; }
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <h2>Новий коментар</h2>
+        <ul id="server-errors"></ul>
+        <form id="comment-form">
+            <textarea id="comment-text" placeholder="Мінімум 2 символи..." required></textarea>
+            <span class="field-error" id="text-error"></span>
+            <button type="submit" id="submit-btn" disabled>Відправити</button>
+        </form>
+        <p id="status-msg" style="text-align: center; font-weight: bold;"></p>
+        <a href="/index.html" style="display: block; text-align: center; margin-top: 15px; text-decoration: none; color: #007bff;">← На головну</a>
+    </div>
+    <script>
+        const textInput = document.getElementById('comment-text');
+        const textError = document.getElementById('text-error');
+        const submitBtn = document.getElementById('submit-btn');
+        const serverErrors = document.getElementById('server-errors');
+        
+        const urlParams = new URLSearchParams(window.location.search);
+        const articleId = urlParams.get('articleId');
+        if (!articleId) window.location.replace('/index.html');
+
+        textInput.addEventListener('input', () => {
+            if (textInput.value.length < 2) {
+                textInput.classList.add('invalid'); textInput.classList.remove('valid');
+                textError.textContent = 'Мінімум 2 символи'; submitBtn.disabled = true;
+            } else {
+                textInput.classList.remove('invalid'); textInput.classList.add('valid');
+                textError.textContent = ''; submitBtn.disabled = false;
+            }
+        });
+
+        document.getElementById('comment-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            serverErrors.innerHTML = ''; serverErrors.style.display = 'none';
+            const msgEl = document.getElementById('status-msg');
+            
+            const res = await fetch(`https://lab16-dazk.onrender.com/api/articles/${articleId}/comments`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: textInput.value }), credentials: 'include'
+            });
+            const data = await res.json();
+            
+            if (!res.ok) {
+                if (data.errors) {
+                    serverErrors.style.display = 'block';
+                    data.errors.forEach(err => { const li = document.createElement('li'); li.textContent = err; serverErrors.appendChild(li); });
+                } else { msgEl.style.color = 'red'; msgEl.textContent = data.message || 'Помилка'; }
+                return;
+            }
+            msgEl.style.color = 'green'; msgEl.textContent = 'Додано!';
+            setTimeout(() => window.location.replace('/index.html'), 1000);
+        });
+    </script>
+</body>
+</html>

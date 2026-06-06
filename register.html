@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Реєстрація</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; padding-top: 50px; }
+        .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 320px; text-align: center; }
+        input { width: 90%; padding: 10px; margin: 10px 0; border: 2px solid #ccc; border-radius: 4px; outline: none; }
+        input.valid { border-color: #28a745; } input.invalid { border-color: #dc3545; }
+        .field-error { color: #dc3545; font-size: 12px; display: block; text-align: left; margin-left: 5%; min-height: 15px; }
+        button { width: 100%; padding: 10px; background-color: #007bff; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+        #server-errors { color: red; text-align: left; margin-bottom: 15px; display: none; padding-left: 20px; }
+        a { display: block; margin-top: 15px; color: #007bff; text-decoration: none; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Створити акаунт</h2>
+        <ul id="server-errors"></ul>
+        <form id="register-form">
+            <input type="text" id="reg-name" placeholder="Ім'я">
+            <span class="field-error" id="name-error"></span>
+            
+            <input type="email" id="reg-email" placeholder="Email">
+            <span class="field-error" id="email-error"></span>
+            
+            <input type="password" id="reg-pwd" placeholder="Пароль">
+            <span class="field-error" id="pwd-error"></span>
+            
+            <input type="password" id="reg-confirm" placeholder="Підтвердіть пароль">
+            <span class="field-error" id="confirm-error"></span>
+            
+            <button type="submit" id="submit-btn" disabled>Зареєструватися</button>
+        </form>
+        <p id="status-msg" style="font-weight: bold; margin-top: 10px;"></p>
+        <a href="/login.html">Вже є акаунт? Увійти</a>
+    </div>
+    <script>
+        const form = document.getElementById('register-form');
+        const inputs = {
+            name: { el: document.getElementById('reg-name'), err: document.getElementById('name-error') },
+            email: { el: document.getElementById('reg-email'), err: document.getElementById('email-error') },
+            pwd: { el: document.getElementById('reg-pwd'), err: document.getElementById('pwd-error') },
+            confirm: { el: document.getElementById('reg-confirm'), err: document.getElementById('confirm-error') }
+        };
+        const submitBtn = document.getElementById('submit-btn');
+
+        function checkForm() {
+            let isValid = true;
+            
+            if (inputs.name.el.value.length >= 2) { setValid(inputs.name); } else { setInvalid(inputs.name, "Мінімум 2 символи"); isValid = false; }
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inputs.email.el.value)) { setValid(inputs.email); } else { setInvalid(inputs.email, "Некоректний email"); isValid = false; }
+            if (inputs.pwd.el.value.length >= 6) { setValid(inputs.pwd); } else { setInvalid(inputs.pwd, "Мінімум 6 символів"); isValid = false; }
+            if (inputs.confirm.el.value && inputs.confirm.el.value === inputs.pwd.el.value) { setValid(inputs.confirm); } else { setInvalid(inputs.confirm, "Паролі не збігаються"); isValid = false; }
+            
+            submitBtn.disabled = !isValid;
+        }
+
+        function setValid(field) { field.el.classList.remove('invalid'); field.el.classList.add('valid'); field.err.textContent = ''; }
+        function setInvalid(field, msg) { field.el.classList.add('invalid'); field.el.classList.remove('valid'); field.err.textContent = msg; }
+
+        Object.values(inputs).forEach(field => field.el.addEventListener('input', checkForm));
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const serverErrors = document.getElementById('server-errors');
+            serverErrors.innerHTML = ''; serverErrors.style.display = 'none';
+            const msgEl = document.getElementById('status-msg');
+
+            const res = await fetch('https://lab16-dazk.onrender.com/api/auth/register', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name: inputs.name.el.value, email: inputs.email.el.value, password: inputs.pwd.el.value, confirmPassword: inputs.confirm.el.value }),
+                credentials: 'include'
+            });
+            const data = await res.json();
+            
+            if (!res.ok) {
+                if (data.errors) {
+                    serverErrors.style.display = 'block';
+                    data.errors.forEach(err => { const li = document.createElement('li'); li.textContent = err; serverErrors.appendChild(li); });
+                } else { msgEl.style.color = 'red'; msgEl.textContent = 'Помилка'; }
+                return;
+            }
+            msgEl.style.color = 'green'; msgEl.textContent = 'Створено!';
+            setTimeout(() => window.location.replace('/index.html'), 1000);
+        });
+    </script>
+</body>
+</html>

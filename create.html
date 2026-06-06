@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Нова стаття</title>
+    <style>
+        body { font-family: sans-serif; background-color: #f4f7f6; padding: 30px; display: flex; justify-content: center; }
+        .form-container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); width: 100%; max-width: 500px; }
+        input, textarea { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .back-link { display: block; text-align: center; margin-top: 15px; text-decoration: none; color: #007bff; }
+    </style>
+</head>
+<body>
+    <div class="form-container">
+        <h2>Створити статтю</h2>
+        <form id="article-form">
+            <input type="text" id="art-title" placeholder="Заголовок статті" required>
+            <textarea id="art-content" placeholder="Текст статті..." required style="height: 120px;"></textarea>
+            <input type="text" id="art-tags" placeholder="Теги (через кому)">
+            <button type="submit">Опублікувати</button>
+        </form>
+        <p id="status-msg" style="text-align: center; font-weight: bold;"></p>
+        <a href="/index.html" class="back-link">← На головну</a>
+    </div>
+    <script>
+        document.getElementById('article-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msgEl = document.getElementById('status-msg');
+            const payload = {
+                title: document.getElementById('art-title').value,
+                content: document.getElementById('art-content').value,
+                tags: document.getElementById('art-tags').value.split(',').map(t => t.trim()).filter(t => t)
+            };
+            const res = await fetch('https://lab16-dazk.onrender.com/api/articles', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload), credentials: 'include'
+            });
+            if (!res.ok) { msgEl.style.color = 'red'; msgEl.textContent = 'Помилка'; return; }
+            msgEl.style.color = 'green'; msgEl.textContent = 'Опубліковано!';
+            setTimeout(() => window.location.replace('/index.html'), 1000);
+        });
+    </script>
+</body>
+</html>
